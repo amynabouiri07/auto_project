@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+      Schema::create('reponse_options', function (Blueprint $table) {
+    $table->increments('id_option');
+
+    $table->foreignId('id_question')
+          ->constrained('question', 'id_question')
+          ->cascadeOnDelete();
+
+    $table->text('texte');
+    $table->boolean('est_correct')->default(false);
+    $table->integer('ordre')->default(1);
+});
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('option_reponse');
+    }
+};

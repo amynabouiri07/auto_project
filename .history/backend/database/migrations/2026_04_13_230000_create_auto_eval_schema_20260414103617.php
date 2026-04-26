@@ -1,0 +1,55 @@
+
+        DB::statement('ALTER TABLE utilisateur MODIFY updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP');
+
+        $this->addCheckConstraints();
+    }
+
+    public function down(): void
+    {
+        Schema::disableForeignKeyConstraints();
+
+        Schema::dropIfExists('recommandation');
+        Schema::dropIfExists('historique_lacune');
+        Schema::dropIfExists('niveau_critere');
+        Schema::dropIfExists('parametre_recommandation');
+        Schema::dropIfExists('certificat');
+        Schema::dropIfExists('validation_quiz');
+        Schema::dropIfExists('reponse_utilisateur');
+        Schema::dropIfExists('tentative');
+        Schema::dropIfExists('option_reponse');
+        Schema::dropIfExists('question');
+        Schema::dropIfExists('quiz');
+        Schema::dropIfExists('formation');
+        Schema::dropIfExists('formateur_specialite');
+        Schema::dropIfExists('utilisateur_specialite');
+        Schema::dropIfExists('competence');
+        Schema::dropIfExists('specialite');
+        Schema::dropIfExists('utilisateur');
+
+        Schema::enableForeignKeyConstraints();
+    }
+
+    private function addCheckConstraints(): void
+    {
+        $statements = [
+            'ALTER TABLE specialite ADD CONSTRAINT chk_specialite_niveaux_max CHECK (niveaux_max > 0)',
+            'ALTER TABLE utilisateur_specialite ADD CONSTRAINT chk_utilisateur_specialite_niveau_actuel CHECK (niveau_actuel >= 1)',
+            'ALTER TABLE utilisateur_specialite ADD CONSTRAINT chk_utilisateur_specialite_progression CHECK (progression_pourcentage BETWEEN 0 AND 100)',
+            'ALTER TABLE quiz ADD CONSTRAINT chk_quiz_difficulte CHECK (difficulte BETWEEN 1 AND 5)',
+            'ALTER TABLE quiz ADD CONSTRAINT chk_quiz_duree_minutes CHECK (duree_minutes > 0)',
+            'ALTER TABLE question ADD CONSTRAINT chk_question_difficulte CHECK (difficulte BETWEEN 0 AND 5)',
+            'ALTER TABLE question ADD CONSTRAINT chk_question_poids CHECK (poids_pourcentage BETWEEN 0 AND 100)',
+            'ALTER TABLE tentative ADD CONSTRAINT chk_tentative_score_total CHECK (score_total BETWEEN 0 AND 100)',
+            'ALTER TABLE certificat ADD CONSTRAINT chk_certificat_score_moyen CHECK (score_moyen BETWEEN 0 AND 100)',
+            'ALTER TABLE parametre_recommandation ADD CONSTRAINT chk_parametre_recommandation_seuil_quiz CHECK (seuil_reussite_quiz BETWEEN 0 AND 100)',
+            'ALTER TABLE parametre_recommandation ADD CONSTRAINT chk_parametre_recommandation_seuil_lacune CHECK (seuil_lacune_competence BETWEEN 0 AND 100)',
+            'ALTER TABLE niveau_critere ADD CONSTRAINT chk_niveau_critere_score CHECK (score_min_requis BETWEEN 0 AND 100)',
+            'ALTER TABLE historique_lacune ADD CONSTRAINT chk_historique_lacune_taux CHECK (taux_reussite BETWEEN 0 AND 100)',
+            'ALTER TABLE recommandation ADD CONSTRAINT chk_recommandation_taux CHECK (taux_reussite BETWEEN 0 AND 100)',
+        ];
+
+        foreach ($statements as $statement) {
+            DB::statement($statement);
+        }
+    }
+};

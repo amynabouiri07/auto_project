@@ -1,0 +1,153 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        Schema::create('certificat', function (Blueprint $table) {
+            $table->increments('id_certificat');
+            $table->unsignedInteger('id_user');
+            $table->unsignedInteger('id_specialite');
+            $table->integer('niveau');
+            $table->string('reference', 50);
+            $table->float('score_moyen');
+            $table->dateTime('date_obtention')->useCurrent();
+            $table->enum('statut', ['EN_ATTENTE', 'VALIDE', 'REFUSE'])->default('EN_ATTENTE');
+
+            $table->foreign('id_user')->references('id_user')->on('utilisateur');
+            $table->foreign('id_specialite')->references('id_specialite')->on('specialite');
+            $table->unique('reference', 'uk_certificat_reference');
+            $table->index('id_user', 'idx_user');
+            $table->index('id_specialite', 'idx_specialite');
+        });
+
+        Schema::create('parametre_recommandation', function (Blueprint $table) {
+            $table->increments('id_parametre');
+            $table->float('seuil_reussite_quiz')->default(60.0);
+            $table->float('seuil_lacune_competence')->default(60.0);
+            $table->integer('pct_question_lacune')->default(60);
+            $table->integer('pct_question_validation')->default(70);
+            $table->integer('nb_min_question_ia')->default(10);
+            $table->integer('nb_max_question_ia')->default(20);
+            $table->boolean('retour_niveau_inferieur')->default(false);
+        });
+
+        Schema::create('niveau_critere', function (Blueprint $table) {
+            $table->increments('id_critere');
+            $table->unsignedInteger('id_specialite');
+            $table->integer('niveau');
+            $table->float('score_min_requis');
+            $table->integer('nb_quiz_requis')->default(1);
+            $table->text('description')->nullable();
+
+            $table->foreign('id_specialite')->references('id_specialite')->on('specialite')->cascadeOnDelete();
+            $table->unique(['id_specialite', 'niveau'], 'uk_niveau');
+        });
+
+        Schema::create('historique_lacune', function (Blueprint $table) {
+            $table->increments('id_lacune');
+            $table->unsignedInteger('id_user');
+            $table->unsignedInteger('id_competence');
+            $table->float('taux_reussite');
+            $table->unsignedInteger('id_tentative');
+            $table->dateTime('date_detection')->useCurrent();
+
+            $table->foreign('id_user')->references('id_user')->on('utilisateur');
+            $table->foreign('id_competence')->references('id_competence')->on('competence');
+            $table->foreign('id_tentative')->references('id_tentative')->on('tentative');
+            $table->index(['id_user', 'id_competence'], 'idx_user_competence');
+        });
+
+        Schema::create('recommandation', function (Blueprint $table) {
+            $table->increments('id_recommandation');
+            $table->unsignedInteger('id_user');
+            $table->unsignedInteger('id_competence');
+            $table->float('taux_reussite');
+            $table->text('suggestion');
+            $table->unsignedInteger('id_quiz_ia')->nullable()->comment('Quiz de remediation genere par IA');
+            $table->dateTime('date_creation')->useCurrent();
+
+            $table->foreign('id_user')->references('id_user')->on('utilisateur');
+            $table->foreign('id_competence')->references('id_competence')->on('competence');
+            $table->foreign('id_quiz_ia')->references('id_quiz')->on('quiz')->nullOnDelete();
+            $table->index('id_user', 'idx_user');
+            $table->index('id_competence', 'idx_competence');
+        });
+
+        DB::statement('ALTER TABLE utilisateur MODIFY updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP');
+
+        $this->addCheckConstraints();
+    }
+
+    public function down(): void
+    {
+        Schema::disableForeignKeyConstraints();
+
+        Schema::dropIfExists('recommandation');
+        Schema::dropIfExists('historique_lacune');
+        Schema::dropIfExists('niveau_critere');
+        Schema::dropIfExists('parametre_recommandation');
+        Schema::dropIfExists('certificat');
+        Schema::dropIfExists('validation_quiz');
+        Schema::dropIfExists('reponse_utilisateur');
+        Schema::dropIfExists('tentative');
+        Schema::dropIfExists('option_reponse');
+        Schema::dropIfExists('question');
+        Schema::dropIfExists('quiz');
+        Schema::dropIfExists('formation');
+        Schema::dropIfExists('formateur_specialite');
+        Schema::dropIfExists('utilisateur_specialite');
+        Schema::dropIfExists('competence');
+        Schema::dropIfExists('specialite');
+        Schema::dropIfExists('utilisateur');
+
+        Schema::enableForeignKeyConstraints();
+    }
+
+    private function addCheckConstraints(): void
+    {
+        $statements = [
+            'ALTER TABLE specialite ADD CONSTRAINT chk_specialite_niveaux_max CHECK (niveaux_max > 0)',
+            'ALTER TABLE utilisateur_specialite ADD CONSTRAINT chk_utilisateur_specialite_niveau_actuel CHECK (niveau_actuel >= 1)',
+            'ALTER TABLE utilisateur_specialite ADD CONSTRAINT chk_utilisateur_specialite_progression CHECK (progression_pourcentage BETWEEN 0 AND 100)',
+            'ALTER TABLE quiz ADD CONSTRAINT chk_quiz_difficulte CHECK (difficulte BETWEEN 1 AND 5)',
+            'ALTER TABLE quiz ADD CONSTRAINT chk_quiz_duree_minutes CHECK (duree_minutes > 0)',
+            'ALTER TABLE question ADD CONSTRAINT chk_question_difficulte CHECK (difficulte BETWEEN 0 AND 5)',
+            'ALTER TABLE question ADD CONSTRAINT chk_question_poids CHECK (poids_pourcentage BETWEEN 0 AND 100)',
+            'ALTER TABLE tentative ADD CONSTRAINT chk_tentative_score_total CHECK (score_total BETWEEN 0 AND 100)',
+            'ALTER TABLE certificat ADD CONSTRAINT chk_certificat_score_moyen CHECK (score_moyen BETWEEN 0 AND 100)',
+            'ALTER TABLE parametre_recommandation ADD CONSTRAINT chk_parametre_recommandation_seuil_quiz CHECK (seuil_reussite_quiz BETWEEN 0 AND 100)',
+            'ALTER TABLE parametre_recommandation ADD CONSTRAINT chk_parametre_recommandation_seuil_lacune CHECK (seuil_lacune_competence BETWEEN 0 AND 100)',
+            'ALTER TABLE niveau_critere ADD CONSTRAINT chk_niveau_critere_score CHECK (score_min_requis BETWEEN 0 AND 100)',
+            'ALTER TABLE historique_lacune ADD CONSTRAINT chk_historique_lacune_taux CHECK (taux_reussite BETWEEN 0 AND 100)',
+            'ALTER TABLE recommandation ADD CONSTRAINT chk_recommandation_taux CHECK (taux_reussite BETWEEN 0 AND 100)',
+        ];
+
+        foreach ($statements as $statement) {
+            DB::statement($statement);
+        }
+    }
+};
